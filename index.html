@@ -11,22 +11,24 @@
     }
     *{box-sizing:border-box}
     body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
-    /* Layout: auf Tablet/Laptop schön mittig, auf großen Screens ~70% */
-    .wrap{width:min(1200px,92vw);margin:0 auto;padding:24px}
-    @media (min-width:1400px){ .wrap{width:70vw} }
+    /* Breiter für den Link-Bereich */
+    .wrap{width:min(1400px,95vw);margin:0 auto;padding:24px}
+    @media (min-width:1800px){ .wrap{width:70vw} }
     h1{font-size:28px;margin:0 0 4px}
     p.lead{color:var(--muted);margin:0 0 16px}
     .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
     .grid{display:grid;gap:16px}
     .g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
     .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    @media (max-width:1024px){.g-3{grid-template-columns:1fr}} /* Tablet-Stack */
+    @media (max-width:1024px){.g-3{grid-template-columns:1fr}}
     .kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
     .kpi .box{border:1px solid var(--line);border-radius:16px;padding:12px;background:#fff}
     .kpi .v{font-size:22px;font-weight:700}
     label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
-    input[type=number]{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;min-width:0}
+    input[type=number], input[type=text]{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;min-width:0}
     input:focus{outline:2px solid rgba(27,54,93,.25)}
+    .btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+    .btn:active{transform:translateY(1px)}
     table{border-collapse:collapse;width:100%}
     thead th{background:var(--head);color:#fff;font-weight:600;text-align:left;padding:10px 8px;white-space:nowrap;position:sticky;top:0}
     tbody td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -48,6 +50,13 @@
       font-size:12px;color:#334155;border-right:1px solid var(--line);padding:0 8px
     }
     .money input{flex:1;padding-left:56px} /* Platz für CHF */
+    /* Share-Zeile – Link möglichst lang anzeigen */
+    .share{display:flex;gap:8px;align-items:center}
+    .share input{
+      flex:1; min-width:0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size:12px;
+    }
     footer{color:var(--muted);font-size:12px;margin-top:24px}
   </style>
 </head>
@@ -69,6 +78,14 @@
       </div>
     </div>
   </header>
+
+  <!-- Link-Generator -->
+  <section class="card" style="margin-top:8px">
+    <div class="share">
+      <input id="shareLink" class="inp" type="text" readonly placeholder="Link wird hier erzeugt" title="Zum Kopieren klicken">
+      <button id="copyBtn" class="btn">Link kopieren</button>
+    </div>
+  </section>
 
   <!-- Einstellungen -->
   <section class="grid g-3">
@@ -217,20 +234,20 @@ const ROWS = [
   { npk:'NPK 541.207', hoehe:'401 bis 500 mm',  bruttoBEFIX:28.10,bruttoL1:29.40, bruttoL2:28.85 },
   { npk:'NPK 541.208', hoehe:'501 bis 600 mm',  bruttoBEFIX:32.00,bruttoL1:33.40, bruttoL2:32.80 },
   { npk:'NPK 541.209', hoehe:'601 bis 700 mm',  bruttoBEFIX:36.60,bruttoL1:37.30, bruttoL2:37.50 },
-  { npk:'NPK 541.210', hoehe:'701 bis 800 mm',  bruttoBEFIX:40.00,bruttoL1:41.50, bruttoL2:40.95 },
-  { npk:'NPK 541.211', hoehe:'801 bis 900 mm',  bruttoBEFIX:43.30,bruttoL1:45.20, bruttoL2:44.40 },
-  { npk:'NPK 541.212', hoehe:'901 bis 1000 mm', bruttoBEFIX:48.40,bruttoL1:51.00, bruttoL2:46.90 },
-  { npk:'NPK 541.213', hoehe:'1001 bis 1100 mm',bruttoBEFIX:50.10,bruttoL1:55.80, bruttoL2:51.30 },
-  { npk:'NPK 541.214', hoehe:'1101 bis 1200 mm',bruttoBEFIX:53.00,bruttoL1:63.00, bruttoL2:55.05 },
-  { npk:'NPK 541.215', hoehe:'1201 bis 1300 mm',bruttoBEFIX:59.00,bruttoL1:70.50, bruttoL2:59.65 },
-  { npk:'NPK 541.216', hoehe:'1301 bis 1400 mm',bruttoBEFIX:72.00,bruttoL1:78.40, bruttoL2:70.50 },
-  { npk:'NPK 541.217', hoehe:'1401 bis 1500 mm',bruttoBEFIX:78.00,bruttoL1:78.40, bruttoL2:76.90 }
+  { npk:'NPK 541.210', hoehe:'701 bis 800 mm',  bruttoBEFIX:40.00,bruttoL1:41.50,  bruttoL2:40.95 },
+  { npk:'NPK 541.211', hoehe:'801 bis 900 mm',  bruttoBEFIX:43.30,bruttoL1:45.20,  bruttoL2:44.40 },
+  { npk:'NPK 541.212', hoehe:'901 bis 1000 mm', bruttoBEFIX:48.40,bruttoL1:51.00,  bruttoL2:46.90 },
+  { npk:'NPK 541.213', hoehe:'1001 bis 1100 mm',bruttoBEFIX:50.10,bruttoL1:55.80,  bruttoL2:51.30 },
+  { npk:'NPK 541.214', hoehe:'1101 bis 1200 mm',bruttoBEFIX:53.00,bruttoL1:63.00,  bruttoL2:55.05 },
+  { npk:'NPK 541.215', hoehe:'1201 bis 1300 mm',bruttoBEFIX:59.00,bruttoL1:70.50,  bruttoL2:59.65 },
+  { npk:'NPK 541.216', hoehe:'1301 bis 1400 mm',bruttoBEFIX:72.00,bruttoL1:78.40,  bruttoL2:70.50 },
+  { npk:'NPK 541.217', hoehe:'1401 bis 1500 mm',bruttoBEFIX:78.00,bruttoL1:78.40,  bruttoL2:76.90 }
 ].map(r => ({...r, meter:0}));
 
 /* ---------- DOM Build ---------- */
 const tbody = document.getElementById('tbody');
 function moneyInput(val, step, field){
-  const v = (isFinite(val) ? Number(val) : 0).toFixed(2); // immer 2 Nachkommastellen
+  const v = (isFinite(val) ? Number(val) : 0).toFixed(2);
   return `<div class="money"><span class="prefix">CHF</span>
             <input inputmode="decimal" type="number" step="${step}" value="${v}" class="inp num" data-field="${field}" aria-label="${field}">
           </div>`;
@@ -266,7 +283,7 @@ const cfg = {
 };
 function bindVal(id, obj, key){
   const el = document.getElementById(id);
-  const sync = () => { obj[key] = num(el.value); recalc(); };
+  const sync = () => { obj[key] = num(el.value); recalc(); updateShare(); };
   el.addEventListener('input', sync);
   el.addEventListener('change', sync);
   sync();
@@ -292,17 +309,21 @@ bindVal('l2_mintr',  cfg.l2, 'mintr');
     const idx = +tr.dataset.index;
     const field = inp.dataset.field;
 
-    const write = () => { ROWS[idx][field] = num(inp.value); recalc(); };
-    const to2 = () => { // auf 2 Dezimalstellen bringen, wenn Geldfeld
+    const write = () => {
+      ROWS[idx][field] = num(inp.value);
+      if (field === 'meter') updateShare();
+      recalc();
+    };
+    const to2 = () => {
       if (field === 'meter') return;
       const v = num(inp.value);
       inp.value = isFinite(v) ? v.toFixed(2) : '0.00';
       write();
     };
 
-    inp.addEventListener('input', write);  // sofort rechnen
-    inp.addEventListener('change', to2);   // beim Verlassen hübsch formatieren
-    inp.addEventListener('blur', to2);     // auch bei Blur
+    inp.addEventListener('input', write);
+    inp.addEventListener('change', to2);
+    inp.addEventListener('blur', to2);
   });
 })();
 
@@ -310,7 +331,7 @@ bindVal('l2_mintr',  cfg.l2, 'mintr');
 function netPerM(brutto, c, isBefix=false) {
   let price = num(brutto);
   price = price * (1 - num(c.rabatt)/100);
-  if (isBefix) price = price * (1 - num(cfg.befix.online)/100); // Online-Rabatt nur BEFIX
+  if (isBefix) price = price * (1 - num(cfg.befix.online)/100);
   return Math.max(0, price);
 }
 function sumFor(config, key, isBefix=false) {
@@ -328,7 +349,6 @@ function sumFor(config, key, isBefix=false) {
 function recalc(){
   const tMeter = ROWS.reduce((s,r)=>s+num(r.meter),0);
 
-  // Zeilen
   tbody.querySelectorAll('tr').forEach(tr => {
     const i = +tr.dataset.index;
     const r = ROWS[i];
@@ -345,7 +365,6 @@ function recalc(){
     tr.querySelector('[data-out=posTotal]').textContent = 'CHF ' + CHF(posTotal);
   });
 
-  // Summen-Karten
   const befix = sumFor(cfg.befix, 'bruttoBEFIX', true);
   const l1    = sumFor(cfg.l1,    'bruttoL1',    false);
   const l2    = sumFor(cfg.l2,    'bruttoL2',    false);
@@ -368,16 +387,89 @@ function recalc(){
   document.getElementById('sum_l2_total').textContent = 'CHF ' + CHF(l2.grand);
   document.getElementById('sum_l2_avg').textContent   = 'CHF ' + CHF(l2.avg);
 
-  // Vorteil
+  /* ▼▼ FIX: Vorteil berechnen & anzeigen ▼▼ */
   const advL1 = Math.max(0, l1.grand - befix.grand);
   const advL2 = Math.max(0, l2.grand - befix.grand);
-  document.getElementById('adv_l1').textContent = 'CHF ' + CHF(advL1);
-  document.getElementById('adv_l2').textContent = 'CHF ' + CHF(advL2);
-  document.getElementById('adv_l1_pct').textContent = (l1.grand ? (advL1 / l1.grand * 100) : 0).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' %';
-  document.getElementById('adv_l2_pct').textContent = (l2.grand ? (advL2 / l2.grand * 100) : 0).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' %';
+  const advL1pct = l1.grand ? (advL1 / l1.grand * 100) : 0;
+  const advL2pct = l2.grand ? (advL2 / l2.grand * 100) : 0;
+  const elAdvL1 = document.getElementById('adv_l1');
+  const elAdvL2 = document.getElementById('adv_l2');
+  const elAdvL1p = document.getElementById('adv_l1_pct');
+  const elAdvL2p = document.getElementById('adv_l2_pct');
+  if (elAdvL1) elAdvL1.textContent = 'CHF ' + CHF(advL1);
+  if (elAdvL2) elAdvL2.textContent = 'CHF ' + CHF(advL2);
+  if (elAdvL1p) elAdvL1p.textContent = advL1pct.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' %';
+  if (elAdvL2p) elAdvL2p.textContent = advL2pct.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' %';
+  /* ▲▲ FIX ▲▲ */
 }
 
+/* ---------- URL Prefill & Link-Generator (?m=a200b500…) ---------- */
+const letters = 'abcdefghijklmnopqrstuvwxyz';
+
+function codeToMeters(code){
+  if (!code) return;
+  const re = /([a-qA-Q])(\d+(?:[.,]\d+)?)/g; // a..q = 17 Zeilen
+  let m;
+  while ((m = re.exec(code))){
+    const idx = letters.indexOf(m[1].toLowerCase());
+    if (idx >= 0 && idx < ROWS.length){
+      ROWS[idx].meter = num(m[2]);
+    }
+  }
+  // Inputs aktualisieren
+  tbody.querySelectorAll('tr').forEach(tr=>{
+    const i = +tr.dataset.index;
+    const inp = tr.querySelector('input[data-field="meter"]');
+    if (inp) inp.value = ROWS[i].meter;
+  });
+}
+
+function metersToCode(){
+  let out = '';
+  ROWS.forEach((r,i)=>{
+    const v = num(r.meter);
+    if (v > 0){ out += letters[i] + String(v); }
+  });
+  return out || '';
+}
+
+function makeShareURL(){
+  const base = location.href.split('#')[0].split('?')[0]; // ohne Query/Hash
+  const code = metersToCode();
+  return code ? `${base}?m=${code}` : base;
+}
+
+function updateShare(){
+  const el = document.getElementById('shareLink');
+  if (el) el.value = makeShareURL();
+}
+
+// Copy-Button + Auto-Select (robust)
+const shareEl = document.getElementById('shareLink');
+if (shareEl) shareEl.addEventListener('focus', (e)=> e.target.select());
+const copyBtn = document.getElementById('copyBtn');
+if (copyBtn){
+  copyBtn.addEventListener('click', async ()=>{
+    const v = (document.getElementById('shareLink')||{}).value || '';
+    try { await navigator.clipboard.writeText(v); copyBtn.textContent='Kopiert!'; setTimeout(()=>copyBtn.textContent='Link kopieren',1200); } catch(e){}
+  });
+}
+
+// Prefill: ?m=… (plus tolerant #… oder Pfad-Segment)
+(function prefillFromURL(){
+  const usp = new URLSearchParams(location.search);
+  let code = usp.get('m') || usp.get('meters') || '';
+  if (!code && location.hash) code = location.hash.replace(/^#/, '');
+  if (!code){
+    const segs = location.pathname.split('/').filter(Boolean);
+    const last = segs[segs.length-1] || '';
+    if (/^[a-zA-Z]\d/.test(last)) code = last;
+  }
+  codeToMeters(code);
+})();
+
 document.getElementById('year').textContent = new Date().getFullYear();
+updateShare();
 recalc();
 </script>
 </body>
