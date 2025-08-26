@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BE-FIX NPK Vergleichstabelle</title>
+  <style>
+    :root{ --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --okbg:#ecfdf5; --head:#1b365d; --meterbg:#fff7e6; }
+    *{box-sizing:border-box}
+    body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+    .wrap{width:min(1500px,96vw);margin:0 auto;padding:24px}
+    @media (min-width:1800px){ .wrap{width:72vw} }
+    h1{font-size:28px;margin:0 0 4px}
+    p.lead{color:var(--muted);margin:0 0 16px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+    .grid{display:grid;gap:16px}
+    .g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    @media (max-width:1024px){.g-3{grid-template-columns:1fr}}
+    /* KPI-Zeile rechts oben: jetzt 3 Spalten (CRBX, Total Meter, Ø Netto) */
+    .kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+    .kpi .box{border:1px solid var(--line);border-radius:16px;padding:12px;background:#fff}
+    .kpi .v{font-size:22px;font-weight:700}
+    /* CRBX Import – optisches Upload-Feld */
+    .kpi .box.upload{display:flex;gap:8px}
+    .kpi .box.upload .fake{display:flex;gap:8px;align-items:center}
+    .kpi .box.upload .fake input[type=file]{display:none}
+    .kpi .box.upload .fake .btn{opacity:.7;cursor:not-allowed}
+    label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+    input[type=number], input[type=text]{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;min-width:0}
+    input:focus{outline:2px solid rgba(27,54,93,.25)}
+    .btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;cursor:pointer;white-space:nowrap}
+    .btn:active{transform:translateY(1px)}
+    .btn.primary{background:var(--head);border-color:var(--head);color:#fff;font-weight:600}
+    table{border-collapse:collapse;width:100%}
+    thead th{background:var(--head);color:#fff;font-weight:600;text-align:left;padding:10px 8px;white-space:nowrap;position:sticky;top:0}
+    tbody td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+    tbody tr:nth-child(even){background:#f0f4f8}
+    .num{white-space:nowrap;text-align:right}
+    .inp{width:100%;max-width:160px}
+    .ok{color:#065f46;font-weight:600}
+    .okbg{background:var(--okbg);border:1px solid #a7f3d0}
+    .muted{color:var(--muted)}
+    thead th:nth-child(3){background:#153056}
+    tbody td:nth-child(3){background:var(--meterbg)}
+    tbody td:nth-child(3) input{background:#fff9ed;border-color:#f4c27b}
+    tbody td:nth-child(3) input::placeholder{color:#9a6b1e}
+    .money{position:relative;display:flex}
+    .money .prefix{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#334155;border-right:1px solid var(--line);padding:0 8px}
+    .money input{flex:1;padding-left:56px}
+    .share{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .share input{flex:1 1 1200px; min-width:260px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size:12px;}
+    .share .actions{display:flex;gap:8px}
+    footer{color:var(--muted);font-size:12px;margin-top:24px}
+    .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}
+    .kv dt{color:var(--muted)} .kv dd{margin:0;text-align:right}
+  </style>
+
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+<div class="wrap" id="reportRoot">
+  <header class="grid" style="grid-template-columns:1fr auto;gap:16px;align-items:end">
+    <div>
+      <h1>BE-FIX NPK Vergleichstabelle</h1>
+      <p class="lead">Geben Sie die Meter je NPK ein und passen Sie bei Bedarf die Brutto-Preise & Einstellungen an.</p>
+    </div>
+
+    <!-- KPI/Actions rechts -->
+    <div class="kpi">
+      <!-- NEU: CRBX Import (optisch) -->
+      <div class="box upload">
+        <div class="muted">CRBX Import</div>
+        <div class="fake">
+          <button class="btn" disabled>Datei wählen</button>
+          <span class="muted" style="font-size:12px">bald verfügbar</span>
+          <input id="crbxFile" type="file" accept=".csv,.xlsx" disabled>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="muted">Total Meter</div>
+        <div id="kpiTotalMeter" class="v">0</div>
+      </div>
+      <div class="box">
+        <div class="muted">Ø BEFIX Netto/m</div>
+        <div id="kpiAvgNetBefix" class="v">CHF 0.00</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Link + PDF Export -->
+  <section class="card" style="margin-top:8px">
+    <div class="share">
+      <input id="shareLink" class="inp" type="text" readonly placeholder="Link wird hier erzeugt" title="Zum Kopieren klicken">
+      <div class="actions">
+        <button id="copyBtn" class="btn">Link kopieren</button>
+        <button id="pdfBtn" class="btn primary">PDF Export</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Einstellungen -->
+  <section class="grid g-3">
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:8px">⚙️ BEFIX – Einstellungen</div>
+      <div class="grid g-2">
+        <label>Rabatt %<input id="befix_rabatt" class="inp" type="number" step="0.01" value="70.08"></label>
+        <label>Online-Rabatt %<input id="befix_online" class="inp" type="number" step="0.01" value="4"></label>
+        <label>Transport %<input id="befix_trpct" class="inp" type="number" step="0.01" value="4.0"></label>
+        <label>Mind. Transport CHF<input id="befix_mintr" class="inp" type="number" step="0.05" value="120"></label>
+      </div>
+      <dl class="kv" style="margin-top:10px">
+        <dt>Rabatt</dt><dd id="sum_rb">70.08&nbsp;%</dd>
+        <dt>Online-Rabatt</dt><dd id="sum_online">4.00&nbsp;%</dd>
+        <dt>Transport</dt><dd id="sum_trpct">4.00&nbsp;%</dd>
+        <dt>Mind. Transport</dt><dd id="sum_mintr">CHF&nbsp;120.00</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:8px">⚙️ Lieferant 1 – Einstellungen</div>
+      <div class="grid g-2">
+        <label>Rabatt %<input id="l1_rabatt" class="inp" type="number" step="0.01" value="60"></label>
+        <label>Transport %<input id="l1_trpct" class="inp" type="number" step="0.01" value="3.9"></label>
+        <label>Mind. Transport CHF<input id="l1_mintr" class="inp" type="number" step="0.05" value="105"></label>
+      </div>
+      <dl class="kv" style="margin-top:10px">
+        <dt>Rabatt</dt><dd id="sum_l1_rabatt">60.00&nbsp;%</dd>
+        <dt>Transport</dt><dd id="sum_l1_trpct">3.90&nbsp;%</dd>
+        <dt>Mind. Transport</dt><dd id="sum_l1_mintr">CHF&nbsp;105.00</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:8px">⚙️ Lieferant 2 – Einstellungen</div>
+      <div class="grid g-2">
+        <label>Rabatt %<input id="l2_rabatt" class="inp" type="number" step="0.01" value="60"></label>
+        <label>Transport %<input id="l2_trpct" class="inp" type="number" step="0.01" value="4.3"></label>
+        <label>Mind. Transport CHF<input id="l2_mintr" class="inp" type="number" step="0.05" value="113"></label>
+      </div>
+      <dl class="kv" style="margin-top:10px">
+        <dt>Rabatt</dt><dd id="sum_l2_rabatt">60.00&nbsp;%</dd>
+        <dt>Transport</dt><dd id="sum_l2_trpct">4.30&nbsp;%</dd>
+        <dt>Mind. Transport</dt><dd id="sum_l2_mintr">CHF&nbsp;113.00</dd>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Tabelle -->
+  <section class="card" style="margin-top:16px">
+    <div style="font-weight:600;margin-bottom:10px">Vergleichstabelle & Mengen</div>
+    <div style="overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:12px">
+      <table id="priceTable">
+        <thead>
+          <tr>
+            <th>NPK</th><th>Höhe DK in mm</th><th>Menge in Meter</th>
+            <th>BEFIX Brutto</th><th>BEFIX Netto</th>
+            <th>L1 Brutto</th><th>L1 Netto</th>
+            <th>L2 Brutto</th><th>L2 Netto</th>
+            <th>Vorteil CHF/m vs L1</th><th>Vorteil CHF/m vs L2</th>
+            <th>Total Position BEFIX</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Summen -->
+  <section class="grid g-3" style="margin-top:16px">
+    <div class="card"><div style="font-weight:600;margin-bottom:8px">BEFIX – Total</div>
+      <div class="grid g-2">
+        <div class="muted">Netto Summe</div><div class="num" id="sum_befix_net">CHF 0.00</div>
+        <div class="muted">Transport</div><div class="num" id="sum_befix_tr">CHF 0.00</div>
+        <div class="muted">Total</div><div class="num" id="sum_befix_total"><b>CHF 0.00</b></div>
+        <div class="muted">Ø Netto / m</div><div class="num" id="sum_befix_avg">CHF 0.00</div>
+      </div>
+    </div>
+    <div class="card"><div style="font-weight:600;margin-bottom:8px">Lieferant 1 – Total</div>
+      <div class="grid g-2">
+        <div class="muted">Netto Summe</div><div class="num" id="sum_l1_net">CHF 0.00</div>
+        <div class="muted">Transport</div><div class="num" id="sum_l1_tr">CHF 0.00</div>
+        <div class="muted">Total</div><div class="num" id="sum_l1_total"><b>CHF 0.00</b></div>
+        <div class="muted">Ø Netto / m</div><div class="num" id="sum_l1_avg">CHF 0.00</div>
+      </div>
+    </div>
+    <div class="card"><div style="font-weight:600;margin-bottom:8px">Lieferant 2 – Total</div>
+      <div class="grid g-2">
+        <div class="muted">Netto Summe</div><div class="num" id="sum_l2_net">CHF 0.00</div>
+        <div class="muted">Transport</div><div class="num" id="sum_l2_tr">CHF 0.00</div>
+        <div class="muted">Total</div><div class="num" id="sum_l2_total"><b>CHF 0.00</b></div>
+        <div class="muted">Ø Netto / m</div><div class="num" id="sum_l2_avg">CHF 0.00</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vorteil -->
+  <section id="compareCard" class="card okbg" style="margin-top:16px">
+    <div style="font-weight:700;margin-bottom:6px">Dein BEFIX Vorteil</div>
+    <div class="grid g-2">
+      <div>
+        <div class="muted">gegenüber Lieferant 1</div>
+        <div class="ok" id="adv_l1" style="font-size:22px">CHF 0.00</div>
+        <div class="muted" id="adv_l1_pct">0.00 %</div>
+      </div>
+      <div>
+        <div class="muted">gegenüber Lieferant 2</div>
+        <div class="ok" id="adv_l2" style="font-size:22px">CHF 0.00</div>
+        <div class="muted" id="adv_l2_pct">0.00 %</div>
+      </div>
+    </div>
+    <div class="muted" style="margin-top:8px;font-size:12px">Hinweis: Vorteil = (Total Wettbewerb – Total BEFIX). Negative Werte werden als 0 ausgewiesen.</div>
+  </section>
+
+  <footer>© <span id="year"></span> BE·FIX – Demo.</footer>
+</div>
+
+<script>
+/* ---------- Helpers ---------- */
+const CHF = v => isFinite(v) ? v.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2}) : '-';
+const PCT = v => (isFinite(v)? v.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2}) : '0.00') + ' %';
+const fmtPct = v => `${num(v).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2})} %`;
+const fmtChf = v => `CHF ${num(v).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+const num = v => { if (typeof v === 'number') return isFinite(v) ? v : 0; const t=(v??'').toString().trim().replace(/\s/g,'').replace('%','').replace(',', '.'); const n=parseFloat(t); return isFinite(n)?n:0; };
+
+/* ---------- Data ---------- */
+const ROWS = [
+  { npk:'NPK 541.201', hoehe:'50 bis 60 mm',    bruttoBEFIX:7.80, bruttoL1:10.10, bruttoL2:9.90 },
+  { npk:'NPK 541.202', hoehe:'70 bis 100 mm',   bruttoBEFIX:5.50, bruttoL1:5.80,  bruttoL2:5.75 },
+  { npk:'NPK 541.203', hoehe:'101 bis 150 mm',  bruttoBEFIX:5.90, bruttoL1:6.30,  bruttoL2:6.15 },
+  { npk:'NPK 541.204', hoehe:'151 bis 200 mm',  bruttoBEFIX:6.50, bruttoL1:6.80,  bruttoL2:6.80 },
+  { npk:'NPK 541.205', hoehe:'201 bis 300 mm',  bruttoBEFIX:9.60, bruttoL1:10.00, bruttoL2:9.90 },
+  { npk:'NPK 541.206', hoehe:'301 bis 400 mm',  bruttoBEFIX:12.80,bruttoL1:13.20, bruttoL2:13.20 },
+  { npk:'NPK 541.207', hoehe:'401 bis 500 mm',  bruttoBEFIX:28.10,bruttoL1:29.40,  bruttoL2:28.85 },
+  { npk:'NPK 541.208', hoehe:'501 bis 600 mm',  bruttoBEFIX:32.00,bruttoL1:33.40,  bruttoL2:32.80 },
+  { npk:'NPK 541.209', hoehe:'601 bis 700 mm',  bruttoBEFIX:36.60,bruttoL1:37.30,  bruttoL2:37.50 },
+  { npk:'NPK 541.210', hoehe:'701 bis 800 mm',  bruttoBEFIX:40.00,bruttoL1:41.50,  bruttoL2:40.95 },
+  { npk:'NPK 541.211', hoehe:'801 bis 900 mm',  bruttoBEFIX:43.30,bruttoL1:45.20,  bruttoL2:44.40 },
+  { npk:'NPK 541.212', hoehe:'901 bis 1000 mm', bruttoBEFIX:48.40,bruttoL1:51.00,  bruttoL2:46.90 },
+  { npk:'NPK 541.213', hoehe:'1001 bis 1100 mm',bruttoBEFIX:50.10,bruttoL1:55.80,  bruttoL2:51.30 },
+  { npk:'NPK 541.214', hoehe:'1101 bis 1200 mm',bruttoBEFIX:53.00,bruttoL1:63.00,  bruttoL2:55.05 },
+  { npk:'NPK 541.215', hoehe:'1201 bis 1300 mm',bruttoBEFIX:59.00,bruttoL1:70.50,  bruttoL2:59.65 },
+  { npk:'NPK 541.216', hoehe:'1301 bis 1400 mm',bruttoBEFIX:72.00,bruttoL1:78.40,  bruttoL2:70.50 },
+  { npk:'NPK 541.217', hoehe:'1401 bis 1500 mm',bruttoBEFIX:78.00,bruttoL1:78.40,  bruttoL2:76.90 }
+].map(r => ({...r, meter:0}));
+
+/* ---------- DOM Build ---------- */
+const tbody = document.getElementById('tbody');
+function moneyInput(val, step, field){
+  const v = (isFinite(val) ? Number(val) : 0).toFixed(2);
+  return `<div class="money"><span class="prefix">CHF</span>
+            <input inputmode="decimal" type="number" step="${step}" value="${v}" class="inp num" data-field="${field}" aria-label="${field}">
+          </div>`;
+}
+function meterInput(val){ return `<input inputmode="numeric" type="number" step="1" value="${val}" class="inp num" data-field="meter" placeholder="Meter eingeben">`; }
+ROWS.forEach((r, idx) => {
+  const tr = document.createElement('tr');
+  const td = (html, cls='') => { const x=document.createElement('td'); x.className=cls; x.innerHTML=html; return x; };
+  tr.appendChild(td(r.npk));
+  tr.appendChild(td(r.hoehe));
+  tr.appendChild(td(meterInput(r.meter), 'num'));
+  tr.appendChild(td(moneyInput(r.bruttoBEFIX, 0.01, 'bruttoBEFIX'),'num'));
+  tr.appendChild(td('<span class="num" data-out="befixNet">CHF 0.00</span>'));
+  tr.appendChild(td(moneyInput(r.bruttoL1, 0.01, 'bruttoL1'),'num'));
+  tr.appendChild(td('<span class="num" data-out="l1Net">CHF 0.00</span>'));
+  tr.appendChild(td(moneyInput(r.bruttoL2, 0.01, 'bruttoL2'),'num'));
+  tr.appendChild(td('<span class="num" data-out="l2Net">CHF 0.00</span>'));
+  tr.appendChild(td('<span class="num ok" data-out="advL1pm">CHF 0.00</span>'));
+  tr.appendChild(td('<span class="num ok" data-out="advL2pm">CHF 0.00</span>'));
+  tr.appendChild(td('<span class="num" data-out="posTotal">CHF 0.00</span>'));
+  tr.dataset.index = idx;
+  tbody.appendChild(tr);
+});
+
+/* ---------- Settings ---------- */
+const DEFAULT_RB = 70.08;
+const cfg = { befix:{ rabatt:DEFAULT_RB, online:4, trpct:4.0, mintr:120 }, l1:{ rabatt:60, trpct:3.9, mintr:105 }, l2:{ rabatt:60, trpct:4.3, mintr:113 } };
+function bindVal(id, obj, key){
+  const el = document.getElementById(id);
+  const sync = () => { obj[key] = num(el.value); recalc(); updateShare(); updateSettingsSummary(); };
+  el.addEventListener('input', sync); el.addEventListener('change', sync); sync();
+}
+bindVal('befix_rabatt', cfg.befix, 'rabatt');
+bindVal('befix_online', cfg.befix, 'online');
+bindVal('befix_trpct',  cfg.befix, 'trpct');
+bindVal('befix_mintr',  cfg.befix, 'mintr');
+bindVal('l1_rabatt', cfg.l1, 'rabatt');
+bindVal('l1_trpct',  cfg.l1, 'trpct');
+bindVal('l1_mintr',  cfg.l1, 'mintr');
+bindVal('l2_rabatt', cfg.l2, 'rabatt');
+bindVal('l2_trpct',  cfg.l2, 'trpct');
+bindVal('l2_mintr',  cfg.l2, 'mintr');
+
+/* ---------- Row inputs ---------- */
+(function bindRowInputs(){
+  const allInputs = tbody.querySelectorAll('input[data-field]');
+  allInputs.forEach((inp) => {
+    const tr = inp.closest('tr'); if (!tr) return;
+    const idx = +tr.dataset.index; const field = inp.dataset.field;
+    const write = () => { ROWS[idx][field] = num(inp.value); if (field === 'meter') updateShare(); recalc(); };
+    const to2 = () => { if (field === 'meter') return; const v=num(inp.value); inp.value=isFinite(v)?v.toFixed(2):'0.00'; write(); };
+    inp.addEventListener('input', write); inp.addEventListener('change', to2); inp.addEventListener('blur', to2);
+  });
+})();
+
+/* ---------- Calculation ---------- */
+function netPerM(brutto, c, isBefix=false){
+  let price=num(brutto);
+  price=price*(1-num(c.rabatt)/100);
+  if(isBefix) price=price*(1-num(cfg.befix.online)/100);
+  return Math.max(0,price);
+}
+function sumFor(config, key, isBefix=false){
+  let nettoSum=0, meterSum=0;
+  ROWS.forEach(r=>{ const m=num(r.meter); const net=netPerM(r[key],config,isBefix); nettoSum+=net*m; meterSum+=m; });
+  const transport=Math.max(num(config.mintr),(num(config.trpct)/100)*nettoSum);
+  const grand=nettoSum+(isFinite(transport)?transport:0);
+  return { nettoSum,meterSum,transport,grand,avg: meterSum? nettoSum/meterSum:0 };
+}
+function recalc(){
+  const tMeter = ROWS.reduce((s,r)=>s+num(r.meter),0);
+  tbody.querySelectorAll('tr').forEach(tr=>{
+    const r=ROWS[+tr.dataset.index];
+    const b=netPerM(r.bruttoBEFIX,cfg.befix,true), l1=netPerM(r.bruttoL1,cfg.l1,false), l2=netPerM(r.bruttoL2,cfg.l2,false);
+    const pos=b*num(r.meter);
+    tr.querySelector('[data-out=befixNet]').textContent='CHF '+CHF(b);
+    tr.querySelector('[data-out=l1Net]').textContent='CHF '+CHF(l1);
+    tr.querySelector('[data-out=l2Net]').textContent='CHF '+CHF(l2);
+    tr.querySelector('[data-out=advL1pm]').textContent='CHF '+CHF(Math.max(0,l1-b));
+    tr.querySelector('[data-out=advL2pm]').textContent='CHF '+CHF(Math.max(0,l2-b));
+    tr.querySelector('[data-out=posTotal]').textContent='CHF '+CHF(pos);
+  });
+
+  const befix=sumFor(cfg.befix,'bruttoBEFIX',true), l1=sumFor(cfg.l1,'bruttoL1',false), l2=sumFor(cfg.l2,'bruttoL2',false);
+  document.getElementById('kpiTotalMeter').textContent=tMeter.toLocaleString('de-CH');
+  document.getElementById('kpiAvgNetBefix').textContent='CHF '+CHF(befix.avg);
+
+  document.getElementById('sum_befix_net').textContent='CHF '+CHF(befix.nettoSum);
+  document.getElementById('sum_befix_tr').textContent='CHF '+CHF(befix.transport);
+  document.getElementById('sum_befix_total').textContent='CHF '+CHF(befix.grand);
+  document.getElementById('sum_befix_avg').textContent='CHF '+CHF(befix.avg);
+
+  document.getElementById('sum_l1_net').textContent='CHF '+CHF(l1.nettoSum);
+  document.getElementById('sum_l1_tr').textContent='CHF '+CHF(l1.transport);
+  document.getElementById('sum_l1_total').textContent='CHF '+CHF(l1.grand);
+  document.getElementById('sum_l1_avg').textContent='CHF '+CHF(l1.avg);
+
+  document.getElementById('sum_l2_net').textContent='CHF '+CHF(l2.nettoSum);
+  document.getElementById('sum_l2_tr').textContent='CHF '+CHF(l2.transport);
+  document.getElementById('sum_l2_total').textContent='CHF '+CHF(l2.grand);
+  document.getElementById('sum_l2_avg').textContent='CHF '+CHF(l2.avg);
+
+  const adv1=Math.max(0,l1.grand-befix.grand), adv2=Math.max(0,l2.grand-befix.grand);
+  document.getElementById('adv_l1').textContent='CHF '+CHF(adv1);
+  document.getElementById('adv_l2').textContent='CHF '+CHF(adv2);
+  document.getElementById('adv_l1_pct').textContent=(l1.grand?adv1/l1.grand*100:0).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
+  document.getElementById('adv_l2_pct').textContent=(l2.grand?adv2/l2.grand*100:0).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
+}
+
+/* ---------- URL & Link ---------- */
+const letters='abcdefghijklmnopqrstuvwxyz';
+function codeToMeters(code){
+  if(!code) return;
+  const re=/([a-zA-Z])(\d+(?:[.,]\d+)?)/g; let m;
+  while((m=re.exec(code))){
+    const idx=letters.indexOf(m[1].toLowerCase());
+    if(idx>=0 && idx<ROWS.length) ROWS[idx].meter=num(m[2]);
+  }
+  tbody.querySelectorAll('tr').forEach(tr=>{
+    const i=+tr.dataset.index; const inp=tr.querySelector('input[data-field="meter"]');
+    if(inp) inp.value=ROWS[i].meter;
+  });
+}
+function metersToCode(){ let out=''; ROWS.forEach((r,i)=>{const v=num(r.meter); if(v>0) out+=letters[i]+String(v)}); return out||''; }
+function makeShareURL(){
+  const base=location.href.split('#')[0].split('?')[0];
+  const p=[]; const code=metersToCode(); if(code)p.push('m='+code);
+  const rb=num(cfg.befix.rabatt); if(Math.abs(rb-70.08)>1e-9)p.push('rb='+rb.toFixed(2));
+  return p.length?`${base}?${p.join('&')}`:base;
+}
+function updateShare(){ const el=document.getElementById('shareLink'); if(el) el.value=makeShareURL(); }
+const copyBtn=document.getElementById('copyBtn'); if(copyBtn){
+  copyBtn.addEventListener('click', async ()=>{
+    const v=(document.getElementById('shareLink')||{}).value||'';
+    try{ await navigator.clipboard.writeText(v); copyBtn.textContent='Kopiert!'; setTimeout(()=>copyBtn.textContent='Link kopieren',1200);}catch(e){}
+  });
+}
+(function prefillFromURL(){
+  const usp=new URLSearchParams(location.search);
+  let code=usp.get('m')||usp.get('meters')||''; if(!code&&location.hash) code=location.hash.replace(/^#/,'');
+  if(!code){ const segs=location.pathname.split('/').filter(Boolean); const last=segs[segs.length-1]||''; if(/^[a-zA-Z]\d/.test(last)) code=last; }
+  codeToMeters(code);
+  const rbStr=usp.get('rb')||usp.get('rabatt')||usp.get('befix_rabatt');
+  if(rbStr){ const v=num(rbStr); if(isFinite(v)&&v>=0){ cfg.befix.rabatt=v; const inp=document.getElementById('befix_rabatt'); if(inp) inp.value=v.toFixed(2); } }
+})();
+
+/* ---------- Settings-Übersicht (UI) ---------- */
+function updateSettingsSummary(){
+  const set=(id,html)=>{ const el=document.getElementById(id); if(el) el.innerHTML=html; };
+  set('sum_rb', PCT(num(cfg.befix.rabatt)));
+  set('sum_online', PCT(num(cfg.befix.online)));
+  set('sum_trpct', PCT(num(cfg.befix.trpct)));
+  set('sum_mintr','CHF&nbsp;'+CHF(num(cfg.befix.mintr)));
+  set('sum_l1_rabatt', PCT(num(cfg.l1.rabatt)));
+  set('sum_l1_trpct',  PCT(num(cfg.l1.trpct)));
+  set('sum_l1_mintr',  'CHF&nbsp;'+CHF(num(cfg.l1.mintr)));
+  set('sum_l2_rabatt', PCT(num(cfg.l2.rabatt)));
+  set('sum_l2_trpct',  PCT(num(cfg.l2.trpct)));
+  set('sum_l2_mintr',  'CHF&nbsp;'+CHF(num(cfg.l2.mintr)));
+}
+
+/* ---------- PDF EXPORT: Seite 1 Übersicht, Seite 2 Positionen (Vorteil unten) ---------- */
+function two(n){ return String(n).padStart(2,'0'); }
+function exportFilename(){
+  const d = new Date();
+  return `BEFIX_Vergleichstabelle_${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.pdf`;
+}
+async function exportPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc   = new jsPDF({ orientation:'landscape', unit:'pt', format:'a4' });
+  const margin = 36, pageW = doc.internal.pageSize.getWidth();
+  let y = margin;
+
+  // Titel + Link
+  doc.setFont('helvetica','bold'); doc.setFontSize(16);
+  doc.text('BE-FIX NPK – Vergleich', margin, y);
+  const url = makeShareURL();
+  y += 24;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.setTextColor(22,101,216); doc.textWithLink(url, margin, y, {url});
+  doc.setTextColor(0,0,0); doc.text(new Date().toLocaleString('de-CH'), margin, y+16);
+  y += 40;
+
+  // Summen
+  const befix = sumFor(cfg.befix,'bruttoBEFIX',true);
+  const l1    = sumFor(cfg.l1,   'bruttoL1',   false);
+  const l2    = sumFor(cfg.l2,   'bruttoL2',   false);
+  const advL1 = Math.max(0, l1.grand - befix.grand);
+  const advL2 = Math.max(0, l2.grand - befix.grand);
+
+  const headStyle  = { fillColor:[27,54,93], textColor:[255,255,255], halign:'left', fontStyle:'bold' };
+  const footStyle  = { fillColor:[238,242,247], textColor:[0,0,0],   fontStyle:'bold' };
+  const baseStyles = { fontSize:10, cellPadding:10, minCellHeight:22, textColor:[0,0,0] };
+  const colGap = 36, colW = (pageW - margin*2 - colGap*2)/3;
+
+  function drawBlock(title, conf, sums, showOnline, left){
+    const c0 = Math.floor(colW*0.56);
+    const c1 = Math.floor(colW - c0 - 6);
+    return doc.autoTable({
+      startY:y, theme:'grid', margin:{left}, tableWidth:colW,
+      styles:baseStyles, headStyles:headStyle, footStyles:footStyle,
+      columnStyles:{0:{cellWidth:c0},1:{cellWidth:c1,halign:'right'}},
+      head:[[ {content:title, colSpan:2} ]],
+      body:[
+        ['Rabatt',          fmtPct(conf.rabatt)],
+        ...(showOnline ? [['Online-Rabatt', fmtPct(cfg.befix.online)]] : []),
+        ['Transport',       fmtPct(conf.trpct)],
+        ['Mind. Transport', fmtChf(conf.mintr)],
+      ],
+      foot:[
+        ['Netto Summe', fmtChf(sums.nettoSum)],
+        ['Transport',   fmtChf(sums.transport)],
+        ['Total',       fmtChf(sums.grand)],
+        ['Ø Netto / m', fmtChf(sums.avg)],
+      ]
+    });
+  }
+
+  // Seite 1: Übersicht
+  drawBlock('BE-FIX',      cfg.befix, befix, true,  margin);
+  drawBlock('Lieferant 1', cfg.l1,    l1,    false, margin+colW+colGap);
+  drawBlock('Lieferant 2', cfg.l2,    l2,    false, margin+2*(colW+colGap));
+
+  // Seite 2: Positionen + Preisvorteil unten
+  doc.addPage('a4','landscape');
+  y = margin;
+
+  const rows = ROWS.map(r=>({
+    npk:r.npk, hoehe:r.hoehe, meter:num(r.meter),
+    befixNet:netPerM(r.bruttoBEFIX,cfg.befix,true),
+    l1Net:netPerM(r.bruttoL1,cfg.l1,false),
+    l2Net:netPerM(r.bruttoL2,cfg.l2,false),
+  })).filter(r=>r.meter>0);
+
+  doc.autoTable({
+    startY:y, theme:'grid', margin:{left:margin,right:margin},
+    styles:{fontSize:10,cellPadding:10,minCellHeight:22,textColor:[0,0,0]},
+    headStyles:headStyle,
+    columnStyles:{
+      0:{cellWidth:120}, 1:{cellWidth:160}, 2:{cellWidth:70,halign:'right'},
+      3:{cellWidth:100,halign:'right'}, 4:{cellWidth:100,halign:'right'},
+      5:{cellWidth:100,halign:'right'}, 6:{cellWidth:120,halign:'right'}
+    },
+    head:[['NPK','Höhe','Menge m','BEFIX Netto/m','L1 Netto/m','L2 Netto/m','Total BEFIX']],
+    body: rows.length ? rows.map(r=>[
+      r.npk, r.hoehe,
+      r.meter.toLocaleString('de-CH'),
+      fmtChf(r.befixNet), fmtChf(r.l1Net), fmtChf(r.l2Net),
+      fmtChf(r.befixNet*r.meter),
+    ]) : [['–','–','–','–','–','–','–']],
+  });
+
+  y = (doc.lastAutoTable?.finalY || y) + 24;
+  doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  doc.text('Preisvorteil', margin, y);
+  doc.setFont('helvetica','normal'); y += 18;
+  doc.text(`gegenüber Lieferant 1:  ${fmtChf(advL1)}`, margin,  y);
+  doc.text(`gegenüber Lieferant 2:  ${fmtChf(advL2)}`, pageW/2, y);
+
+  doc.save(exportFilename());
+}
+
+/* -------- Events & Init -------- */
+document.getElementById('year').textContent=new Date().getFullYear();
+const pdfBtn=document.getElementById('pdfBtn'); if(pdfBtn) pdfBtn.addEventListener('click', exportPDF);
+const share=document.getElementById('shareLink'); if(share) share.addEventListener('focus', e=>e.target.select());
+updateSettingsSummary(); updateShare(); recalc();
+</script>
+</body>
+</html>
